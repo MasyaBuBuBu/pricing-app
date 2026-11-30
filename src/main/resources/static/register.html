@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Регистрация</title>
+    <link rel="stylesheet" href="/css/common.css">
+</head>
+<body>
+<div class="auth-box">
+    <h1>Регистрация</h1>
+    <input id="username" placeholder="Логин">
+    <input id="password" type="password" placeholder="Пароль (мин. 6 символов)">
+    <button onclick="doRegister()">Зарегистрироваться</button>
+    <p id="msg"></p>
+    <p><a href="/login">Уже есть аккаунт? Войти</a></p>
+</div>
+
+<script>
+async function doRegister() {
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value;
+    const msg = document.getElementById('msg');
+
+    const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({username, password})
+    });
+    const data = await res.json();
+    if (res.ok) {
+        msg.textContent = '✅ ' + data.message + '. Перенаправляем на вход...';
+        setTimeout(() => location.href = '/login', 1200);
+    } else {
+        msg.textContent = '❌ ' + (data.error || 'Ошибка');
+    }
+}
+</script>
+</body>
+</html>

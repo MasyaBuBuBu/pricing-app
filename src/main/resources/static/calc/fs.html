@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Расчёт ФС</title>
+    <link rel="stylesheet" href="/css/common.css">
+    <style>
+        .table-container { max-height: 350px; overflow-y: auto; border: 1px solid #cbd5e0; border-radius: 6px; margin-top: 10px; }
+        .data-table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 0; }
+        .data-table th, .data-table td { border: 1px solid #cbd5e0; padding: 8px 10px; text-align: left; }
+        .data-table th { background: #edf2f7; position: sticky; top: 0; z-index: 10; font-weight: 600; }
+        .data-table tr:nth-child(even) { background: #f7fafc; }
+        .data-table tr:hover { background: #ebf8ff; }
+        .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .section-header h3 { margin: 0; }
+        .input-new { width: 100px; padding: 4px; border: 1px solid #cbd5e0; border-radius: 4px; box-sizing: border-box; }
+        .btn-save-row { padding: 4px 12px; background: #2b6cb0; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        .btn-save-row:hover { background: #2c5282; }
+    </style>
+</head>
+<body>
+<header><h1>Расчёт фабричной себестоимости (ФС)</h1><a href="/">← На главную</a></header>
+<main>
+    <section>
+        <h2>Формула</h2>
+        <p>ФС – фабричная себестоимость, наша полная производственная себестоимость. Включает в себя материальную стоимость и стоимость сдельных операций с наложенными коэффициентами. Не содержит НДС.</p>
+        <p><b>ФС = ((((ПС * <i>К</i> упаковка) + (РТ * Кат.цена 0/1/2/3/4/5)) / <i>К</i> НДС) * <i>К</i> логистика (внутренняя) + ((СО * <i>К</i> налоги * <i>К</i> отчисления) + (СО * <i>К</i> налоги * <i>К</i> отчисления * <i>К</i> офисные расходы))) * <i>К</i> целевая прибыль * <i>К</i> логистика (внешняя)</b></p>
+    </section>
+    <section>
+        <h2>Загрузка Excel</h2>
+        <p>Табличная часть должна содержать: Номенклатура, Вариант исполнения (ВИ), Плановая себестоимость (ПС), Сдельные операции (СО), Расход ткани (РТ).</p>
+        <input type="file" id="file" accept=".xlsx,.xls">
+        <button onclick="upload()">Загрузить</button>
+        <p id="uploadMsg"></p>
+    </section>
+    <section id="parsedSection" style="display:none;">
+        <div class="section-header"><h3>Загруженные данные</h3><span id="parsedCount" style="font-size: 14px; color: #4a5568; font-weight: bold;"></span></div>
+        <div class="table-container">
+            <table class="data-table" id="parsedTable">
+                <thead><tr><th>Номенклатура</th><th>Вариант исполнения (ВИ)</th><th>ПС</th><th>СО</th><th>РТ</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </section>
+    <section>
+        <h2>Коэффициенты</h2>
+        <div class="table-container" style="max-height: 400px;">
+            <table class="data-table"><thead><tr><th>Название</th><th>Текущее</th><th>Новое</th><th></th></tr></thead><tbody id="coeffTableBody"></tbody></table>
+        </div>
+    </section>
+    <section>
+        <h2>Цены категорий ткани для ФС</h2>
+        <div class="table-container" style="max-height: 400px;">
+            <table class="data-table"><thead><tr><th>Категория</th><th>Текущая цена</th><th>Новая цена</th><th></th></tr></thead><tbody id="priceTableBody"></tbody></table>
+        </div>
+    </section>
+    <section>
+        <h2>Расчёт</h2>
+        <input type="hidden" id="uploadId">
+        <button onclick="calculate()" id="calcBtn" disabled>Рассчитать</button>
+        <p id="calcMsg"></p>
+        <div id="resultSection" style="display:none; margin-top: 20px;">
+            <div class="section-header">
+                <h3>Результат расчёта</h3>
+                <div><button onclick="downloadIntermediate()" style="background: #38a169;">Скачать таблицу</button><button onclick="download1C()" style="background: #2b6cb0;">Скачать файл для 1С</button></div>
+            </div>
+            <div class="table-container" style="max-height: 400px;">
+                <table class="data-table" id="resultTable">
+                    <thead><tr><th>Номенклатура</th><th>Вариант</th><th>Категория</th><th>МС</th><th>ТЗ</th><th>ФС</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+    <section><h2>История</h2><ul class="history"><li><a href="/api/history/uploads/fs.txt" download>📥 Скачать историю загрузок (.txt)</a></li><li><a href="/api/history/calculations/fs.txt" download>📥 Скачать историю расчётов (.txt)</a></li><li><a href="/api/history/changes/fs.txt" download>📥 Скачать историю изменений (.txt)</a></li></ul></section>
+</main>
+<script>
+async function upload() {
+    const file = document.getElementById('file').files[0]; if (!file) return alert('Выберите файл');
+    document.getElementById('uploadMsg').textContent = 'Загрузка...';
+    const fd = new FormData(); fd.append('file', file); fd.append('page', 'fs');
+    try {
+        const res = await fetch('/api/upload', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (res.ok) {
+            document.getElementById('uploadId').value = data.uploadId; document.getElementById('calcBtn').disabled = false;
+            document.getElementById('uploadMsg').textContent = '✅ Загружено. Строк: ' + data.rows; document.getElementById('uploadMsg').style.color = 'green';
+            loadParsedRows(data.uploadId);
+        } else { document.getElementById('uploadMsg').textContent = '❌ Ошибка: ' + (data.error || 'неизвестно'); document.getElementById('uploadMsg').style.color = 'red'; }
+    } catch (e) { document.getElementById('uploadMsg').textContent = '❌ Ошибка сети'; }
+}
+async function loadParsedRows(uploadId) {
+    const res = await fetch('/api/upload/' + uploadId + '/rows'); if (!res.ok) return;
+    const rows = await res.json(); const tbody = document.querySelector('#parsedTable tbody'); tbody.innerHTML = '';
+    rows.forEach(r => { const tr = document.createElement('tr'); tr.innerHTML = `<td>${r.nomenclature||''}</td><td>${r.variant||''}</td><td>${r.planCost||''}</td><td>${r.pieceCost||''}</td><td>${r.fabricMeters||''}</td>`; tbody.appendChild(tr); });
+    document.getElementById('parsedCount').textContent = `Всего строк: ${rows.length}`; document.getElementById('parsedSection').style.display = 'block';
+}
+async function loadCoefficients() {
+    const res = await fetch('/api/settings/coefficients'); const data = await res.json(); const tbody = document.getElementById('coeffTableBody'); tbody.innerHTML = '';
+    const allowed = ['packaging', 'nds', 'logistics_internal', 'taxes', 'deductions', 'office', 'profit', 'logistics_external'];
+    const names = { 'packaging': 'К упаковка', 'nds': 'К НДС', 'logistics_internal': 'К логистика (внутренняя)', 'taxes': 'К налоги', 'deductions': 'К отчисления', 'office': 'К офисные расходы', 'profit': 'К целевая прибыль', 'logistics_external': 'К логистика (внешняя)' };
+    allowed.forEach(code => {
+        const c = data.find(item => item.code === code); if (!c) return;
+        const tr = document.createElement('tr'); tr.innerHTML = `<td>${names[code].replace(/К /g, '<i>К</i> ')}</td><td>${c.value??'—'}</td><td><input type="number" step="0.000001" class="input-new" id="new-coeff-${c.code}"></td><td><button class="btn-save-row" onclick="saveCoefficient('${c.code}')">Сохранить</button></td>`; tbody.appendChild(tr);
+    });
+}
+async function saveCoefficient(code) { const val = parseFloat(document.getElementById(`new-coeff-${code}`).value); if (isNaN(val)) return alert('Введите число'); await fetch('/api/settings/coefficients', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify([{ code: code, value: val }]) }); loadCoefficients(); }
+async function loadCategoryPrices() {
+    const res = await fetch('/api/settings/category-prices'); const data = await res.json(); const tbody = document.getElementById('priceTableBody'); tbody.innerHTML = '';
+    for (let i = 0; i <= 5; i++) { const found = data.find(x => x.category === i) || { price: '—' }; const tr = document.createElement('tr'); tr.innerHTML = `<td>Категория ${i}</td><td>${found.price}</td><td><input type="number" step="0.01" class="input-new" id="new-price-${i}"></td><td><button class="btn-save-row" onclick="saveCategoryPrice(${i})">Сохранить</button></td>`; tbody.appendChild(tr); }
+}
+async function saveCategoryPrice(cat) { const val = parseFloat(document.getElementById(`new-price-${cat}`).value); if (isNaN(val)) return alert('Введите число'); await fetch('/api/settings/category-prices', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify([{ category: cat, price: val }]) }); loadCategoryPrices(); }
+async function calculate() {
+    const uploadId = document.getElementById('uploadId').value; document.getElementById('calcMsg').textContent = 'Расчёт...';
+    const res = await fetch('/api/calculate', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ uploadId: parseInt(uploadId) }) });
+    if (res.ok) {
+        const data = await res.json(); document.getElementById('calcMsg').textContent = '✅ Готово'; document.getElementById('calcMsg').style.color = 'green';
+        const tbody = document.querySelector('#resultTable tbody'); tbody.innerHTML = '';
+        data.forEach(r => { const tr = document.createElement('tr'); tr.innerHTML = `<td>${r.nomenclature}</td><td>${r.variant}</td><td>${r.categoryName}</td><td>${r.ms}</td><td>${r.tz}</td><td><b>${r.price}</b></td>`; tbody.appendChild(tr); });
+        document.getElementById('resultSection').style.display = 'block';
+    } else { document.getElementById('calcMsg').textContent = '❌ Ошибка'; }
+}
+function downloadIntermediate() { window.location.href = '/api/export/intermediate?uploadId=' + document.getElementById('uploadId').value; }
+function download1C() { window.location.href = '/api/export?uploadId=' + document.getElementById('uploadId').value; }
+loadCoefficients(); loadCategoryPrices();
+</script>
+</body>
+</html>

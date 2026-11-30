@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Расчет цен</title>
+    <link rel="stylesheet" href="/css/common.css">
+    <style>
+        details { background: #f7fafc; padding: 10px; border-radius: 6px; margin-top: 10px; cursor: pointer; }
+        summary { font-weight: bold; color: #2b6cb0; }
+        .description-content { margin-top: 10px; font-size: 14px; color: #4a5568; line-height: 1.5; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>Расчет цен</h1>
+    <div>
+        <span id="username"></span>
+        <a href="/logout">Выйти</a>
+    </div>
+</header>
+
+<main>
+    <section>
+        <h2>Формулы</h2>
+        <ul class="formulas" id="formulasList">
+            <li>Загрузка...</li>
+        </ul>
+    </section>
+</main>
+
+<script>
+fetch('/api/auth/me').then(r => r.ok ? r.json() : null)
+    .then(u => { if (u) document.getElementById('username').textContent = u.username; })
+    .catch(() => {});
+
+fetch('/api/formulas').then(r => r.json()).then(list => {
+    const ul = document.getElementById('formulasList');
+    ul.innerHTML = '';
+    
+    list.forEach(f => {
+        const li = document.createElement('li');
+        li.style.alignItems = 'flex-start';
+        
+        // Если есть описание, выводим его в раскрывающемся блоке
+        let detailsHtml = '';
+        if (f.description) {
+            detailsHtml = `
+                <details>
+                    <summary>Описание и формула (нажмите, чтобы раскрыть)</summary>
+                    <div class="description-content">${f.description}</div>
+                </details>
+            `;
+        }
+        
+        li.innerHTML = `
+            <div style="flex: 1;">
+                <span style="font-size: 18px;">${f.name}</span>
+                ${detailsHtml}
+            </div>
+            <a href="/calc/${f.slug}.html"><button>перейти</button></a>
+        `;
+        ul.appendChild(li);
+    });
+});
+</script>
+</body>
+</html>

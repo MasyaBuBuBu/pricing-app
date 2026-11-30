@@ -1,0 +1,8 @@
+spring.datasource.url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/pricing}
+spring.datasource.username: ${SPRING_DATASOURCE_USERNAME:pricing}
+spring.datasource.password: ${SPRING_DATASOURCE_PASSWORD:pricing}
+spring.jpa.hibernate.ddl-auto: update
+spring.jpa.open-in-view: false
+spring.servlet.multipart.max-file-size: 20MB
+spring.servlet.multipart.max-request-size: 20MB
+server.port: 8080

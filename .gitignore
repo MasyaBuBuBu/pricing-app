@@ -1,0 +1,22 @@
+# Сборка
+target/
+build/
+*.jar
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# Данные и бэкапы
+*.sql
+backup*/
+*.zip
+*.xlsx
+
+# Системные файлы
+.DS_Store
+Thumbs.db
